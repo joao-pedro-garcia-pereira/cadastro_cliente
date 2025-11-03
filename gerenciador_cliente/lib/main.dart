@@ -1,18 +1,29 @@
+// lib/main.dart (INÍCIO ATUALIZADO)
 import 'package:flutter/material.dart';
-import 'package:gerenciador_cliente/modelos/cliente.dart'; //importa nosso modelo de BD
+import 'modelos/cliente.dart'; // Importa o modelo.
+import 'package:firebase_core/firebase_core.dart'; // NOVO: Para iniciar o Firebase.
 
-//instancianciando nosso BD
-final GerenciadorClientes gerenciadorClientes = GerenciadorClientes();
+// NOVO: Importe o arquivo de opções do seu projeto gerado pelo FlutterFire CLI
+import 'firebase_options.dart';
 
-void main() {
-  gerenciadorClientes.cadastrar(
-    Cliente(nome: 'Admin', email: 'admin@email', senha: 'admin'),
-  );
-  runApp(const AplicativosClientes());
+// NOVO: Substituímos o GerenciadorClientes pelo ServicoClientes.
+final ServicoClientes servicoClientes = ServicoClientes();
+
+// A função main agora é assíncrona para inicializar o Firebase.
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized(); // Garante que o Flutter está pronto.
+
+  // Inicializa o Firebase (OBRIGATÓRIO).
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  runApp(const AplicativoClientes());
 }
+// ...
+// O restante da classe AplicativoClientes permanece o mesmo...
+// ...
 
-class AplicativosClientes extends StatelessWidget {
-  const AplicativosClientes({super.key});
+class AplicativoClientes extends StatelessWidget {
+  const AplicativoClientes({super.key});
 
   @override
   Widget build(BuildContext cotext) {
@@ -28,6 +39,165 @@ class AplicativosClientes extends StatelessWidget {
   }
 }
 
+// ATUALIZE O PLACEHOLDER DA TELA DE LOGIN PARA INCLUIR A NAVEGAÇÃO
+class TelaLogin extends StatefulWidget {
+  const TelaLogin({super.key});
+
+  @override
+  State<TelaLogin> createState() => _EstadoTelaLogin();
+}
+
+class _EstadoTelaLogin extends State<TelaLogin> {
+  final _chaveForm = GlobalKey<FormState>();
+  final _emailController = TextEditingController();
+  final _senhaController = TextEditingController();
+  String _mensagemErro = '';
+
+  // lib/main.dart (APENAS A FUNÇÃO _fazerLogin DA TELA LOGIN)
+
+  // O botão onPressed deve ser async, e a função _fazerLogin também.
+  void _fazerLogin() async {
+    // AGORA É ASYNC
+    // Valida os campos... (código omitido, mas continua o mesmo)
+
+    if (_chaveForm.currentState!.validate()) {
+      setState(() => _mensagemErro = '');
+
+      final email = _emailController.text.trim();
+      final senha = _senhaController.text;
+
+      // CHAMA O SERVIÇO FIREBASE e AGUARDA O RESULTADO
+      final clienteLogado = await servicoClientes.login(
+        email,
+        senha,
+      ); // <-- AWAIT AQUI!
+
+      if (clienteLogado != null) {
+        // Se sucesso, navega...
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (context) => TelaPrincipal(cliente: clienteLogado),
+          ),
+        );
+      } else {
+        // Login falhou...
+        setState(() {
+          _mensagemErro = 'E-mail ou senha incorretos.';
+        });
+      }
+    }
+  }
+  // ...
+  // O build da TelaLogin permanece o mesmo, mas o onPressed do botão deve chamar a função assíncrona.
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Acesso ao Sistema'),
+        titleTextStyle: TextStyle(
+          color: Color.fromARGB(255, 0, 14, 90),
+          fontSize: 22.0,
+        ),
+        centerTitle: true,
+      ),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(24.0),
+        child: Form(
+          key: _chaveForm,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: <Widget>[
+              const Text(
+                'Bem-vindo!',
+                style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 30),
+              // Campo E-mail
+              TextFormField(
+                controller: _emailController,
+                decoration: const InputDecoration(
+                  labelText: 'E-mail',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.email),
+                ),
+                validator: (valor) => (valor == null || !valor.contains('@'))
+                    ? 'E-mail inválido.'
+                    : null,
+              ),
+              const SizedBox(height: 16),
+              // Campo Senha
+              TextFormField(
+                controller: _senhaController,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Senha',
+                  border: OutlineInputBorder(),
+                  prefixIcon: Icon(Icons.lock),
+                ),
+                validator: (valor) => (valor == null || valor.length < 6)
+                    ? 'A senha deve ter 6+ caracteres.'
+                    : null,
+              ),
+              const SizedBox(height: 20),
+              // Mensagem de Erro
+              if (_mensagemErro.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text(
+                    _mensagemErro,
+                    style: const TextStyle(
+                      color: Colors.red,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              // Botão de Login
+              ElevatedButton.icon(
+                onPressed: _fazerLogin,
+                icon: const Icon(Icons.login),
+                label: const Text('Entrar'),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 50),
+                ),
+              ),
+              const SizedBox(height: 10),
+              // Botão para Cadastrar
+              TextButton(
+                onPressed: () {
+                  // Navega para a tela de cadastro.
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => const TelaCadastro(),
+                    ),
+                  );
+                },
+                child: const Text(
+                  'Não tem conta? Cadastre-se aqui.',
+                  style: TextStyle(
+                    color: Color.fromARGB(192, 0, 14, 90),
+                    decoration: TextDecoration.underline,
+                    decorationThickness: 1.25,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // BOA PRÁTICA: Liberar os controladores
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _senhaController.dispose();
+    super.dispose();
+  }
+}
 class TelaPrincipal extends StatelessWidget {
   final Cliente cliente;
 
@@ -38,18 +208,18 @@ class TelaPrincipal extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Área do Cliente'),
-        automaticallyImplyLeading: false, // Remove a seta de voltar.
+        automaticallyImplyLeading: false,
         actions: [
-          // Botão de Sair (Logout).
+          //Botão de Sair (Logout).
           IconButton(
             icon: const Icon(Icons.logout),
             onPressed: () {
-              // Navegação: Limpa a pilha e volta para a Tela de Login.
+              // Navega~çao: Limpa a pilha e volta para a tela de login.
               Navigator.pushAndRemoveUntil(
                 context,
                 MaterialPageRoute(builder: (context) => const TelaLogin()),
                 (Route<dynamic> route) =>
-                    false, // Condição que remove todas as rotas.
+                    false, // condição que remove todas as rotas.
               );
             },
             tooltip: 'Sair do Sistema',
@@ -62,45 +232,38 @@ class TelaPrincipal extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(
-                Icons.check_circle_outline,
-                size: 80,
-                color: Colors.indigo,
-              ),
-              const SizedBox(height: 20),
-              Text(
-                'Login de ${cliente.nome} realizado!',
-                style: const TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'E-mail: ${cliente.email}',
-                style: const TextStyle(fontSize: 18, color: Colors.grey),
-              ),
-              const SizedBox(height: 40),
-              // Título da lista de clientes
+              // ...coisas do seu código
               const Text(
-                'Clientes cadastrados (BD Simulado):',
+                'Clientes cadastrados (BD Firebase):',
                 style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 10),
+              // Lista de Clientes conectada ao Firebase
               // Lista de Clientes Cadastrados
-              Expanded(
-                // Usa o getter 'clientes' do nosso gerenciador.
-                child: ListView.builder(
-                  itemCount: gerenciadorClientes.clientes.length,
-                  itemBuilder: (context, index) {
-                    final c = gerenciadorClientes.clientes[index];
-                    return ListTile(
-                      leading: const Icon(Icons.person),
-                      title: Text(c.nome),
-                      subtitle: Text(c.email),
-                    );
-                  },
-                ),
+              StreamBuilder<List<Cliente>>(
+                stream: servicoClientes.clientesStream,
+                builder: (context, snapshot) {
+                  if (snapshot.hasError) {
+                    return const Text('Erro ao carregar clientes.');
+                  }
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  final clientes = snapshot.data ?? [];
+                  return Expanded(
+                    child: ListView.builder(
+                      itemCount: clientes.length,
+                      itemBuilder: (context, index) {
+                        final c = clientes[index];
+                        return ListTile(
+                          leading: const Icon(Icons.person),
+                          title: Text(c.nome),
+                          subtitle: Text(c.email),
+                        );
+                      },
+                    ),
+                  );
+                },
               ),
             ],
           ),
@@ -109,6 +272,7 @@ class TelaPrincipal extends StatelessWidget {
     );
   }
 }
+
 
 // lib/main.dart (CLASSE TELA CADASTRO COMPLETA)
 
@@ -126,24 +290,30 @@ class _EstadoTelaCadastro extends State<TelaCadastro> {
   final _senhaController = TextEditingController();
   String _mensagemErro = '';
 
-  void _fazerCadastro() {
+  // lib/main.dart (APENAS A FUNÇÃO _fazerCadastro DA TELA CADASTRO)
+
+  void _fazerCadastro() async {
+    // AGORA É ASYNC
     if (_chaveForm.currentState!.validate()) {
-      // Se a validação dos campos for OK...
+      setState(() => _mensagemErro = '');
+
       final novoCliente = Cliente(
         nome: _nomeController.text.trim(),
         email: _emailController.text.trim(),
         senha: _senhaController.text,
       );
 
-      // Tenta cadastrar no BD simulado.
-      final sucesso = gerenciadorClientes.cadastrar(novoCliente);
+      // CHAMA O SERVIÇO FIREBASE e AGUARDA O RESULTADO
+      final sucesso = await servicoClientes.cadastrar(
+        novoCliente,
+      ); // <-- AWAIT AQUI!
 
       if (sucesso) {
-        // Se sucesso: exibe uma notificação e volta para a tela de Login.
+        // Se sucesso: exibe mensagem e volta para a tela de Login.
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('✅ Cadastro realizado com sucesso!')),
         );
-        Navigator.pop(context); // Volta para a TelaLogin.
+        Navigator.pop(context);
       } else {
         // Se falhar (e-mail duplicado).
         setState(() {
@@ -152,6 +322,8 @@ class _EstadoTelaCadastro extends State<TelaCadastro> {
       }
     }
   }
+  // ...
+  // O build da TelaCadastro permanece o mesmo.
 
   @override
   Widget build(BuildContext context) {
@@ -263,19 +435,27 @@ class _EstadoTelaLogin extends State<TelaLogin> {
   final _senhaController = TextEditingController();
   String _mensagemErro = '';
 
-  void _fazerLogin() {
-    // 1. Validação dos campos
+  // lib/main.dart (APENAS A FUNÇÃO _fazerLogin DA TELA LOGIN)
+
+  // O botão onPressed deve ser async, e a função _fazerLogin também.
+  void _fazerLogin() async {
+    // AGORA É ASYNC
+    // Valida os campos... (código omitido, mas continua o mesmo)
+
     if (_chaveForm.currentState!.validate()) {
-      setState(() => _mensagemErro = ''); // Limpa erro.
+      setState(() => _mensagemErro = '');
 
       final email = _emailController.text.trim();
       final senha = _senhaController.text;
 
-      // 2. Chama o método 'login' do nosso BD simulado.
-      final clienteLogado = gerenciadorClientes.login(email, senha);
+      // CHAMA O SERVIÇO FIREBASE e AGUARDA O RESULTADO
+      final clienteLogado = await servicoClientes.login(
+        email,
+        senha,
+      ); // <-- AWAIT AQUI!
 
       if (clienteLogado != null) {
-        // 3. Login de sucesso: Navega para a tela principal (substituindo o Login).
+        // Se sucesso, navega...
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
@@ -283,13 +463,15 @@ class _EstadoTelaLogin extends State<TelaLogin> {
           ),
         );
       } else {
-        // 4. Login falhou.
+        // Login falhou...
         setState(() {
           _mensagemErro = 'E-mail ou senha incorretos.';
         });
       }
     }
   }
+  // ...
+  // O build da TelaLogin permanece o mesmo, mas o onPressed do botão deve chamar a função assíncrona.
 
   @override
   Widget build(BuildContext context) {
