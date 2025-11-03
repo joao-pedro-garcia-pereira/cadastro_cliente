@@ -27,7 +27,7 @@ class GerenciadorClientes {
   //para acessar a lista de cliente (retorna uma cópia imutavel)
   List<Cliente> get clientes => List.unmodifiable(_clientes);
   //Tentar cadastrar um cliente novo
-  bool cadastrados(Cliente cliente){
+  bool cadastrar(Cliente cliente){
     //vamos checar si ja existe um email cadastrado
     if(_clientes.any((c) => c.email.toLowerCase() == cliente.email.toLowerCase())){
       print('Erro: ${cliente.email} já cadastrado');
